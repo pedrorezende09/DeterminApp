@@ -23,7 +23,8 @@ class StoreCategoryRequest extends FormRequest
                 'string',
                 'max:100',
                 \Illuminate\Validation\Rule::unique('categories', 'name')
-                    ->where('user_id', $this->user()->id),
+                    ->where('user_id', $this->user()->id)
+                    ->withoutTrashed(),
             ],
 
             'user_id' => ['prohibited'],
