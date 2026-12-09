@@ -58,7 +58,7 @@ class RegisterTest extends TestCase
 
         $response = $this->postJson('/api/v1/register', $userData);
 
-        $response->assertUnprocessable();
+        $response->assertUnprocessable()->assertJsonPath('code', 'VALIDATION_ERROR')->assertJsonPath('errors.email', fn ($value) => is_array($value));
 
         $response->assertJsonValidationErrors(['email']);
 

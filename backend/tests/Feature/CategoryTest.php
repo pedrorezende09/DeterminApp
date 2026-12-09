@@ -74,7 +74,7 @@ class CategoryTest extends TestCase
         $this->assertDatabaseHas('categories', ['id' => $custom->id, 'name' => 'Novo']);
 
         $this->withToken($token)->patchJson("/api/v1/categories/{$system->id}", ['name' => 'Alterada'])
-            ->assertForbidden();
+            ->assertForbidden()->assertJsonPath('code', 'CATEGORY_SYSTEM_PROTECTED');
         $this->assertDatabaseHas('categories', ['id' => $system->id, 'name' => $system->name]);
     }
 
@@ -89,7 +89,7 @@ class CategoryTest extends TestCase
         $this->assertDatabaseHas('categories', ['id' => $system->id, 'is_active' => false]);
 
         $this->withToken($token)->patchJson("/api/v1/categories/{$custom->id}/status", ['is_active' => false])
-            ->assertForbidden();
+            ->assertForbidden()->assertJsonPath('code', 'CATEGORY_STATUS_CHANGE_NOT_ALLOWED');
     }
 
     public function test_system_category_can_be_reactivated(): void
@@ -109,7 +109,7 @@ class CategoryTest extends TestCase
         $target = User::findOrFail($userId)->categories()->create(['name' => 'Destino', 'is_system' => false, 'is_active' => true]);
 
         $this->withToken($token)->deleteJson("/api/v1/categories/{$system->id}", ['new_category_id' => $target->id])
-            ->assertForbidden();
+            ->assertForbidden()->assertJsonPath('code', 'CATEGORY_SYSTEM_PROTECTED');
         $this->assertDatabaseHas('categories', ['id' => $system->id, 'deleted_at' => null]);
     }
 
@@ -275,7 +275,7 @@ class CategoryTest extends TestCase
             ->deleteJson("/api/v1/categories/{$source->id}", [
                 'new_category_id' => $target->id,
             ])
-            ->assertStatus(409);
+            ->assertStatus(409)->assertJsonPath('code', 'CATEGORY_HAS_FINISHED_ACTIVITIES');
 
         $this->assertDatabaseHas('categories', [
             'id' => $source->id,
@@ -326,13 +326,18 @@ class CategoryTest extends TestCase
 
     public function test_user_cannot_update_or_delete_another_users_category(): void
     {
-        [$token] = $this->authenticatedUser();
+        [$token, $userId] = $this->authenticatedUser();
         $other = User::factory()->create();
         $category = $other->categories()->create(['name' => 'Privada', 'is_system' => false, 'is_active' => true]);
+        $destination = User::findOrFail($userId)->categories()->create([
+            'name' => 'Destino',
+            'is_system' => false,
+            'is_active' => true,
+        ]);
 
         $this->withToken($token)->patchJson("/api/v1/categories/{$category->id}", ['name' => 'Invadida'])
             ->assertNotFound();
-        $this->withToken($token)->deleteJson("/api/v1/categories/{$category->id}", ['new_category_id' => 1])
+        $this->withToken($token)->deleteJson("/api/v1/categories/{$category->id}", ['new_category_id' => $destination->id])
             ->assertNotFound();
     }
 }

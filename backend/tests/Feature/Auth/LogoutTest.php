@@ -25,13 +25,13 @@ class LogoutTest extends TestCase
 
     public function test_protected_routes_reject_missing_and_invalid_tokens(): void
     {
-        $this->getJson('/api/v1/user')->assertUnauthorized();
-        $this->withToken('token-invalido')->getJson('/api/v1/user')->assertUnauthorized();
+        $this->getJson('/api/v1/user')->assertUnauthorized()->assertJsonPath('code', 'AUTHENTICATION_REQUIRED');
+        $this->withToken('token-invalido')->getJson('/api/v1/user')->assertUnauthorized()->assertJsonPath('errors', null);
     }
 
     public function test_logout_requires_authentication(): void
     {
-        $this->postJson('/api/v1/logout')->assertUnauthorized();
+        $this->postJson('/api/v1/logout')->assertUnauthorized()->assertJsonPath('code', 'AUTHENTICATION_REQUIRED');
     }
 
     public function test_revoked_token_cannot_access_protected_route(): void

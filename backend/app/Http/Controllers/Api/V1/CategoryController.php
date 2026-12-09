@@ -11,6 +11,8 @@ use App\Http\Requests\UpdateCategoryRequest;
 use App\Http\Requests\UpdateCategoryStatusRequest;
 use App\Http\Requests\DeleteCategoryRequest;
 use App\Models\Category;
+use App\Exceptions\ApiException;
+use App\Support\ApiErrorCode;
 
 
 
@@ -51,9 +53,7 @@ class CategoryController extends Controller
             ->findOrFail($id);
 
         if ($category->is_system) {
-            return response()->json([
-                'message' => 'Categorias do sistema não podem ser renomeadas.',
-            ], 403);
+            throw new ApiException(ApiErrorCode::CategorySystemProtected, 'Categorias do sistema não podem ser renomeadas.', 403);
         }
 
         $category->update($request->validated());
@@ -72,9 +72,7 @@ class CategoryController extends Controller
             ->findOrFail($id);
 
         if (!$category->is_system) {
-            return response()->json([
-                'message' => 'Somente categorias do sistema podem ser ativadas ou desativadas.',
-            ], 403);
+            throw new ApiException(ApiErrorCode::CategoryStatusChangeNotAllowed, 'Somente categorias do sistema podem ser ativadas ou desativadas.', 403);
         }
 
         $category->update($request->validated());
@@ -85,7 +83,8 @@ class CategoryController extends Controller
         ]);
     }
 
-        public function destroy(DeleteCategoryRequest $request, string $id)
+
+    public function destroy(DeleteCategoryRequest $request, string $id)
     {
         return DB::transaction(function () use ($request, $id) {
 
@@ -95,17 +94,13 @@ class CategoryController extends Controller
                 ->findOrFail($id);
 
             if ($category->is_system) {
-                return response()->json([
-                    'message' => 'Categorias do sistema não podem ser excluídas.',
-                ], 403);
+                throw new ApiException(ApiErrorCode::CategorySystemProtected, 'Categorias do sistema não podem ser excluídas.', 403);
             }
 
             $newCategoryId = $request->validated('new_category_id');
 
             if ((int) $newCategoryId === (int) $category->id) {
-                return response()->json([
-                    'message' => 'A categoria de destino deve ser diferente da categoria excluída.',
-                ], 422);
+                throw new ApiException(ApiErrorCode::CategoryDestinationSameAsSource, 'A categoria de destino deve ser diferente da categoria excluída.', 422);
             }
 
             $newCategory = $request->user()
@@ -114,21 +109,27 @@ class CategoryController extends Controller
                 ->lockForUpdate()
                 ->findOrFail($newCategoryId);
 
-            $hasFinishedActivities = $category->activities()
-                ->whereNotIn('status', ['pending', 'active'])
-                ->exists();
+            $activities = $category->activities()
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get();
+
+            $hasFinishedActivities = $activities->contains(
+                fn($activity) => !in_array(
+                    $activity->status->value,
+                    ['pending', 'active'],
+                    true
+                )
+            );
 
             if ($hasFinishedActivities) {
-                return response()->json([
-                    'message' => 'Não é possível excluir esta categoria porque existem atividades finalizadas vinculadas a ela.',
-                ], 409);
+                throw new ApiException(ApiErrorCode::CategoryHasFinishedActivities, 'Não é possível excluir esta categoria porque existem atividades finalizadas vinculadas a ela.', 409);
             }
 
-            $category->activities()
-                ->whereIn('status', ['pending', 'active'])
-                ->update([
-                    'category_id' => $newCategory->id,
-                ]);
+            foreach ($activities as $activity) {
+                $activity->category_id = $newCategory->id;
+                $activity->save();
+            }
 
             $category->delete();
 

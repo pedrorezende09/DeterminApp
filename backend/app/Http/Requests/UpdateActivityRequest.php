@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Enums\ActivityStatus;
+use App\Enums\ActivityType;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -55,14 +56,16 @@ class UpdateActivityRequest extends FormRequest
 
                 if (
                     $activity &&
-                    !in_array($activity->status, [
-                        ActivityStatus::Pending,
-                        ActivityStatus::Active,
-                    ], true)
+                    !(
+                        ($activity->type === ActivityType::OneTime &&
+                            $activity->status === ActivityStatus::Pending) ||
+                        ($activity->type === ActivityType::Fixed &&
+                            $activity->status === ActivityStatus::Active)
+                    )
                 ) {
                     $validator->errors()->add(
                         'category_id',
-                        'Não é possível alterar a categoria de uma atividade finalizada.'
+                        'Não é possível alterar a categoria desta atividade.'
                     );
                 }
             },
