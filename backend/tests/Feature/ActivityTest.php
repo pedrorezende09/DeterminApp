@@ -182,7 +182,8 @@ class ActivityTest extends TestCase
             'ends_at' => now()->endOfMonth()->toDateString(),
         ])->save();
 
-        $this->withToken($token)->patchJson("/api/v1/activities/{$fixed->id}/complete", [])->assertStatus(422);
+        $this->withToken($token)->patchJson("/api/v1/activities/{$fixed->id}/complete", [])
+            ->assertStatus(422)->assertJsonPath('code', 'ACTIVITY_NOT_COMPLETABLE');
     }
 
     public function test_fixed_activity_can_change_category_while_active(): void

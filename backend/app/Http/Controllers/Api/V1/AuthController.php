@@ -5,10 +5,12 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\RegisterRequest;
 use App\Http\Requests\LoginRequest;
+use App\Http\Requests\UpdateTimezoneRequest;
 use App\Models\User;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Http\Request;
+use App\Support\ApiErrorCode;
 
 class AuthController extends Controller
 {
@@ -52,17 +54,19 @@ class AuthController extends Controller
             'data' => [
                 'user' => $result['user'],
                 'token' => $result['token'],
-                ],
+            ],
         ], 201);
     }
 
-        public function login(LoginRequest $request)
+    public function login(LoginRequest $request)
     {
         $user = User::where('email', $request->email)->first();
 
         if (!$user || !Hash::check($request->password, $user->password)) {
             return response()->json([
+                'code' => ApiErrorCode::InvalidCredentials->value,
                 'message' => 'E-mail ou senha inválidos.',
+                'errors' => null,
             ], 401);
         }
 
@@ -77,13 +81,29 @@ class AuthController extends Controller
         ]);
     }
 
-        public function logout(Request $request)
+    public function logout(Request $request)
     {
         $request->user()->currentAccessToken()->delete();
 
         return response()->json([
             'message' => 'Logout realizado com sucesso.',
             'data' => null,
+        ]);
+    }
+
+    public function updateTimezone(UpdateTimezoneRequest $request)
+    {
+        $user = $request->user();
+
+        $user->timezone = $request->validated()['timezone'];
+
+        $user->save();
+
+        return response()->json([
+            'message' => 'Fuso horário atualizado com sucesso.',
+            'data' => [
+                'timezone' => $user->timezone,
+            ],
         ]);
     }
 }

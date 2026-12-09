@@ -33,7 +33,9 @@ class LoginTest extends TestCase
             'email' => 'usuario@example.com',
             'password' => 'SenhaErrada123',
         ])->assertUnauthorized()
-            ->assertJsonPath('message', 'E-mail ou senha inválidos.');
+            ->assertJsonPath('code', 'INVALID_CREDENTIALS')
+            ->assertJsonPath('message', 'E-mail ou senha inválidos.')
+            ->assertJsonPath('errors', null);
     }
 
     public function test_login_rejects_an_unknown_email_with_generic_message(): void

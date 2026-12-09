@@ -2,7 +2,6 @@
 
 namespace App\Http\Requests;
 
-use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rules\Password;
 
@@ -36,6 +35,13 @@ class RegisterRequest extends FormRequest
                 Password::min(8)->letters()->numbers(),
                 'confirmed',
             ],
+
+            'timezone' => [
+                'sometimes',
+                'required',
+                'string',
+                'timezone',
+            ]
         ];
     }
 

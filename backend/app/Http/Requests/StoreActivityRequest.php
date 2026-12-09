@@ -11,21 +11,16 @@ use App\Enums\ActivityPriority;
 
 class StoreActivityRequest extends FormRequest
 {
-    /**
-     * Determine if the user is authorized to make this request.
-     */
+
     public function authorize(): bool
     {
         return true;
     }
 
-    /**
-     * Get the validation rules that apply to the request.
-     *
-     * @return array<string, ValidationRule|array<mixed>|string>
-     */
     public function rules(): array
     {
+        $today = today($this->user()->timezone);
+
         return [
             'title' => ['required', 'string', 'max:150'],
 
@@ -54,9 +49,9 @@ class StoreActivityRequest extends FormRequest
             'due_date' => [
                         'required_if:type,one_time',
                         'prohibited_unless:type,one_time',
-                        'date',
-                        'after_or_equal:today',
-                        'before_or_equal:' . today()->addDays(29)->toDateString(),
+                        'date_format:Y-m-d',
+                        'after_or_equal:' . $today->toDateString(),
+                        'before_or_equal:' . $today->copy()->addDays(29)->toDateString(),
                     ],
 
             'status' => ['prohibited'],
@@ -97,7 +92,7 @@ class StoreActivityRequest extends FormRequest
                 // Prazo
                 'due_date.required_if' => 'O prazo é obrigatório para atividades pontuais.',
                 'due_date.prohibited_unless' => 'Atividades fixas não devem possuir prazo de conclusão.',
-                'due_date.date' => 'Informe uma data válida.',
+                'due_date.date_format' => 'Informe uma data no formato AAAA-MM-DD.',
                 'due_date.after_or_equal' => 'O prazo não pode ser anterior à data atual.',
                 'due_date.before_or_equal' => 'O prazo não pode ultrapassar 30 dias corridos a partir da criação.',
 
